@@ -30,7 +30,7 @@
   #grid { display:grid; gap:3px; padding:3px; }
   .tile { position:relative; background:#000; aspect-ratio:16/9; overflow:hidden; border-radius:4px; }
   .tile video, .tile iframe { position:absolute; inset:0; width:100%; height:100%; border:0; object-fit:contain; background:#000; }
-  .tile iframe { pointer-events:none; }
+  .tile iframe { pointer-events:auto; }
   .tile.audio { outline:3px solid var(--accent); outline-offset:-3px; }
   .lab { position:absolute; left:6px; bottom:6px; padding:2px 7px; border-radius:4px; background:rgba(0,0,0,.66); font-size:11px;
     pointer-events:none; max-width:calc(100% - 52px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -71,7 +71,7 @@
 </header>
 <div id="grid"></div>
 <p id="note">Tocca un riquadro per ascoltarne l'audio. Il pulsante ⋯ cambia canale. In orizzontale la griglia occupa tutto lo schermo.
-I canali Mediaset sono visibili solo da connessioni italiane.</p>
+I canali YouTube (Sky News, France 24 e altri) si avviano toccandoli e hanno il proprio pulsante audio. I canali Mediaset sono visibili solo da connessioni italiane.</p>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Scegli il canale"><div class="box">
   <button class="close" id="sheetClose" type="button">Chiudi</button>
   <h2 id="sheetTitle">Scegli il canale</h2>
@@ -178,8 +178,13 @@ const CURATED = [
       const vid = YT[url.slice(3)];
       if (!vid) { t.msg.textContent = 'Diretta non in onda in questo momento'; return; }
       f.src = 'https://www.youtube.com/embed/' + encodeURIComponent(vid) +
-        '?autoplay=1&mute=1&controls=0&playsinline=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
-      f.addEventListener('load', () => { t.msg.textContent = ''; setTimeout(applyAudio, 1200); });
+        '?autoplay=1&mute=1&controls=1&playsinline=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+      f.addEventListener('load', () => {
+        t.msg.textContent = '';
+        // prova ad avviare la diretta senza audio; se iOS la blocca, basta toccare il riquadro
+        const cmd = func => { try { f.contentWindow.postMessage(JSON.stringify({ event:'command', func, args:[] }), '*'); } catch {} };
+        setTimeout(() => { cmd('mute'); cmd('playVideo'); applyAudio(); }, 1200);
+      });
       t.el.insertBefore(f, t.msg); t.frame = f;
       return;
     }
