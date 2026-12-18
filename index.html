@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Multivision">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Multivision News</title>
+<style>
+  :root { --bg:#0b0c0f; --ink:#eef0f4; --muted:#8a909c; --accent:#4d8dff; --bar:rgba(21,23,28,.94); --line:#2a2e37; }
+  * { box-sizing:border-box; min-width:0; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font:15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overscroll-behavior:none; }
+  header { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:8px; padding:8px 10px;
+    background:var(--bar); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; font-weight:650; margin:0; flex:1; white-space:nowrap; }
+  header h1 b { color:var(--accent); font-weight:750; }
+  .seg { display:flex; background:#1c1f26; border-radius:9px; padding:2px; }
+  .seg button { border:0; background:none; color:var(--muted); font:inherit; font-size:13px; padding:6px 10px; border-radius:7px; min-height:32px; }
+  .seg button.on { background:#2f3440; color:var(--ink); }
+  .ico { border:0; background:#1c1f26; color:var(--ink); border-radius:9px; min-width:36px; min-height:36px; font-size:16px; }
+  #grid { display:grid; gap:3px; padding:3px; }
+  .tile { position:relative; background:#000; aspect-ratio:16/9; overflow:hidden; border-radius:4px; }
+  .tile video, .tile iframe { position:absolute; inset:0; width:100%; height:100%; border:0; object-fit:contain; background:#000; }
+  .tile iframe { pointer-events:none; }
+  .tile.audio { outline:3px solid var(--accent); outline-offset:-3px; }
+  .lab { position:absolute; left:6px; bottom:6px; padding:2px 7px; border-radius:4px; background:rgba(0,0,0,.66); font-size:11px;
+    pointer-events:none; max-width:calc(100% - 52px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tile.audio .lab::before { content:"🔊 "; }
+  .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:10px;
+    color:var(--muted); font-size:12px; pointer-events:none; }
+  .more { position:absolute; right:4px; bottom:4px; z-index:2; width:36px; height:30px; border:0; border-radius:8px;
+    background:rgba(0,0,0,.6); color:#fff; font-size:16px; }
+  /* orizzontale: la griglia riempie lo schermo */
+  @media (orientation:landscape) {
+    header { position:fixed; left:0; right:0; top:0; transition:transform .25s; }
+    body.idle header { transform:translateY(-110%); }
+    #grid { height:100vh; height:100dvh; }
+    .tile { aspect-ratio:auto; }
+  }
+  /* pannello canali */
+  #sheet { position:fixed; inset:0; z-index:40; display:none; background:rgba(0,0,0,.5); }
+  #sheet.open { display:block; }
+  #sheet .box { position:absolute; left:0; right:0; bottom:0; max-height:78vh; overflow:auto; background:#15171c;
+    border-radius:16px 16px 0 0; padding:8px 14px calc(16px + env(safe-area-inset-bottom)); }
+  #sheet h2 { font-size:15px; margin:8px 0 6px; }
+  #sheet h3 { font-size:12px; color:var(--muted); font-weight:600; margin:14px 0 4px; }
+  #sheet .ch { display:block; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:none;
+    color:var(--ink); font:inherit; padding:11px 2px; min-height:44px; }
+  #sheet .ch small { color:var(--muted); margin-left:6px; font-size:12px; }
+  #sheet .ch.cur { color:var(--accent); font-weight:600; }
+  #sheet .close { position:sticky; top:0; float:right; border:0; background:#2a2e37; color:var(--ink); border-radius:14px; padding:6px 12px; font:inherit; }
+  #note { color:var(--muted); font-size:12px; padding:10px 12px 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Multi<b>VISION</b> News</h1>
+  <div class="seg" id="layout" role="group" aria-label="Numero di riquadri">
+    <button data-n="1">1</button><button data-n="4">4</button><button data-n="6">6</button><button data-n="9">9</button>
+  </div>
+  <button class="ico" id="mute" aria-label="Silenzia tutto">🔇</button>
+</header>
+<div id="grid"></div>
+<p id="note">Tocca un riquadro per ascoltarne l'audio. Il pulsante ⋯ cambia canale. In orizzontale la griglia occupa tutto lo schermo.
+I canali Mediaset sono visibili solo da connessioni italiane.</p>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Scegli il canale"><div class="box">
+  <button class="close" id="sheetClose" type="button">Chiudi</button>
+  <h2 id="sheetTitle">Scegli il canale</h2>
+  <div id="sheetList"></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script>
+{
+const MS = c => `https://live02-seg.msf.cdn.mediaset.net/live/ch-${c}/${c}-clr.isml/index.m3u8`;
+const WBD = c => `https://streaming.aurora.enhanced.live/live/mpc/enl0eG1mLmVncmVzcy5mZDJ2eHI=/out/v1/IT_SIMULCAST/${c}/CMAF/index.m3u8`;
+const RAI = c => `https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=${c}&output=7`;
+const CURATED = [
+  ['Rai News 24', 'News italiane', 'Rai', RAI(1)],
+  ['TGCom24', 'News italiane', 'Mediaset', MS('kf')],
+  ['Euronews in italiano', 'News italiane', 'Euronews tramite Wurl', 'https://acb6ca89.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmxheHhUVi1ldV9FdXJvbmV3c0l0YWxpYW5vX0hMUw/playlist.m3u8'],
+  ['Class CNBC', 'News italiane', 'Class Editori su Dailymotion', 'https://www.dailymotion.com/cdn/live/video/x91c8ww.m3u8?sec=D9OwEfHs-e7O6pQ-qlnROg'],
+  ['Al Jazeera English', 'News internazionali', 'Al Jazeera', 'https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8'],
+  ['France 24 English', 'News internazionali', 'France 24, canale ufficiale YouTube', 'yt:@France24_en'],
+  ['DW English', 'News internazionali', 'Deutsche Welle', 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8'],
+  ['Bloomberg TV Europe', 'News internazionali', 'Bloomberg', 'https://www.bloomberg.com/media-manifest/streams/eu.m3u8'],
+  ['CNBC', 'News internazionali', 'NBCUniversal tramite Amagi', 'https://amg01079-nbcuuk-amg01079c2-samsung-gb-1258.playouts.now.amagi.tv/playlist.m3u8'],
+  ['Sky News', 'News internazionali', 'Sky News, canale ufficiale YouTube', 'yt:@SkyNews'],
+  ['France 24 Français', 'News internazionali', 'France 24, canale ufficiale YouTube', 'yt:@France24'],
+  ['Euronews English', 'News internazionali', 'Euronews, canale ufficiale YouTube', 'yt:@euronews'],
+  ['ABC News Live', 'News internazionali', 'ABC News, canale ufficiale YouTube', 'yt:@ABCNews'],
+  ['NBC News NOW', 'News internazionali', 'NBC News, canale ufficiale YouTube', 'yt:@NBCNews'],
+  ['CBS News 24/7', 'News internazionali', 'CBS News, canale ufficiale YouTube', 'yt:@CBSNews'],
+  ['CNBC (Stati Uniti)', 'News internazionali', 'CNBC, canale ufficiale YouTube', 'yt:@cnbc'],
+  ['Bloomberg (Stati Uniti)', 'News internazionali', 'Bloomberg, canale ufficiale YouTube', 'yt:@markets'],
+  ['TRT World', 'News internazionali', 'TRT World, canale ufficiale YouTube', 'yt:@trtworld'],
+  ['NHK World Japan', 'News internazionali', 'NHK World, canale ufficiale YouTube', 'yt:@NHKWORLDJAPAN'],
+  ['WION', 'News internazionali', 'WION, canale ufficiale YouTube', 'yt:@WION'],
+  ['CBC News', 'News internazionali', 'CBC News, canale ufficiale YouTube', 'yt:@cbcnews'],
+  ['FIFA+ Italia', 'Sport in chiaro', 'FIFA tramite Wurl', 'https://5d95f7d7.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWl0X0ZJRkFQbHVzSXRhbGlhbl9ITFM/playlist.m3u8'],
+  ['Sportitalia Solocalcio', 'Sport in chiaro', 'Sportitalia', 'https://distribution.sportitalialive.it/sportitalia/sisolocalcio_abr/playlist.m3u8'],
+  ['Lazio Style Channel', 'Sport in chiaro', 'S.S. Lazio tramite Sportitalia', 'https://distribution.sportitalialive.it/origin/laziostyle_abr/playlist.m3u8'],
+  ['Red Bull TV', 'Sport in chiaro', 'Red Bull Media House', 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8'],
+  ['Eurovision Sport', 'Sport in chiaro', 'EBU tramite Amagi', 'https://amg26268-amg26268c34-amgplt0018.playout.now3.amagi.tv/ts-us-e2-n1/playlist/amg26268-amg26268c34-amgplt0018/playlist.m3u8'],
+  ['Rally TV', 'Sport in chiaro', 'WRC Promoter', 'https://rally-tv-live.akamaized.net/hls/live/2117704/RallyTV-Pri/master.m3u8'],
+  ['Tennis Channel', 'Sport in chiaro', 'Tennis Channel tramite Amagi', 'https://cdn-ue1-prod.tsv2.amagi.tv/linear/amg01444-tennischannelth-tennischannelnl-samsungnl/playlist.m3u8'],
+  ['World of Freesports', 'Sport in chiaro', 'Mainstream Media tramite Amagi', 'https://mainstreammedia-worldoffreesportsintl-rakuten.amagi.tv/playlist.m3u8'],
+  ['FUEL TV', 'Sport in chiaro', 'FUEL TV tramite Amagi', 'https://amg01074-fueltv-fueltvemeaen-rakuten-b6j62.amagi.tv/hls/amagi_hls_data_rakutenAA-fueltvemeaen/CDN/master.m3u8'],
+  ['talkSPORT', 'Sport in chiaro', 'News UK tramite Wurl', 'https://af7a8b4e.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfdGFsa1NQT1JUX0hMUw/playlist.m3u8'],
+  ['Canale 5', 'Altri canali italiani', 'Mediaset', MS('c5')],
+  ['Rete 4', 'Altri canali italiani', 'Mediaset', MS('r4')],
+  ['Italia 1', 'Altri canali italiani', 'Mediaset', MS('i1')],
+  ['Nove', 'Altri canali italiani', 'Warner Bros. Discovery', WBD('NOVE')],
+  ['Iris', 'Altri canali italiani', 'Mediaset', MS('ki')],
+  ['20 Mediaset', 'Altri canali italiani', 'Mediaset', MS('lb')],
+  ['La5', 'Altri canali italiani', 'Mediaset', MS('ka')],
+  ['Top Crime', 'Altri canali italiani', 'Mediaset', MS('lt')],
+  ['Cine34', 'Altri canali italiani', 'Mediaset', MS('b6')],
+  ['Focus', 'Altri canali italiani', 'Mediaset', MS('fu')],
+  ['Real Time', 'Altri canali italiani', 'Warner Bros. Discovery', WBD('REALTIME')],
+  ['DMAX', 'Altri canali italiani', 'Warner Bros. Discovery', WBD('DMAX')],
+  ['Giallo', 'Altri canali italiani', 'Warner Bros. Discovery', WBD('GIALLO')],
+  ['HGTV', 'Altri canali italiani', 'Warner Bros. Discovery', WBD('HGTV')]
+].map(([name, cat, src, url], ord) => ({ name, cat, src, url, ord }));
+  const PREFERRED = ['Rai News 24','TGCom24','Sky News','Al Jazeera English','France 24 English','DW English',
+                     'Euronews in italiano','Bloomberg TV Europe','CNBC'];
+  const CATS = ['News italiane', 'News internazionali', 'Sport in chiaro', 'Altri canali italiani'];
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('mvi1_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('mvi1_' + k, JSON.stringify(v)); } catch {} }
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const byName = n => CURATED.find(c => c.name === n);
+  const native = document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
+
+  let count = store.get('count', 4);
+  let picks = store.get('picks', PREFERRED.map(n => byName(n).url));
+  let audio = -1, sheetFor = -1;
+  const tiles = [];
+
+  function cols() {
+    const land = matchMedia('(orientation:landscape)').matches;
+    if (count === 1) return 1;
+    if (count === 4) return 2;
+    if (count === 6) return land ? 3 : 2;
+    return 3;
+  }
+
+  function stop(t) {
+    if (t.hls) { t.hls.destroy(); t.hls = null; }
+    clearTimeout(t.retry);
+    if (t.frame) { t.frame.remove(); t.frame = null; }
+    t.video.pause(); t.video.removeAttribute('src'); t.video.load();
+  }
+
+  function play(t, i) {
+    stop(t);
+    const ch = CURATED.find(c => c.url === picks[i]);
+    t.lab.textContent = ch ? ch.name : '';
+    t.msg.textContent = ch ? 'Sintonizzazione…' : 'Nessun canale';
+    if (!ch) return;
+    const url = ch.url;
+    if (url.startsWith('yt:')) {
+      t.video.style.display = 'none';
+      const f = document.createElement('iframe');
+      f.allow = 'autoplay; encrypted-media; picture-in-picture';
+      // yt.json contiene la diretta in corso di ogni canale, aggiornata ogni 4 ore dal repository
+      const vid = YT[url.slice(3)];
+      if (!vid) { t.msg.textContent = 'Diretta non in onda in questo momento'; return; }
+      f.src = 'https://www.youtube.com/embed/' + encodeURIComponent(vid) +
+        '?autoplay=1&mute=1&controls=0&playsinline=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+      f.addEventListener('load', () => { t.msg.textContent = ''; setTimeout(applyAudio, 1200); });
+      t.el.insertBefore(f, t.msg); t.frame = f;
+      return;
+    }
+    const v = t.video; v.style.display = '';
+    v.muted = i !== audio;
+    v.onplaying = () => { t.msg.textContent = ''; t.fails = 0; };
+    const fail = () => {
+      t.fails = (t.fails || 0) + 1;
+      t.msg.textContent = t.fails < 4 ? 'Segnale assente, nuovo tentativo…' : 'Canale non disponibile';
+      if (t.fails < 4) t.retry = setTimeout(() => play(t, i), 4000 * t.fails);
+    };
+    if (native) {
+      v.onerror = fail; v.src = url; v.play().catch(() => {});
+    } else if (window.Hls && Hls.isSupported()) {
+      const h = new Hls({ capLevelToPlayerSize: true, startLevel: 0, maxBufferLength: 30 });
+      t.hls = h; h.loadSource(url); h.attachMedia(v);
+      h.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {}));
+      h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) { h.destroy(); t.hls = null; fail(); } });
+    } else fail();
+  }
+
+  function applyAudio() {
+    tiles.forEach((t, k) => {
+      t.el.classList.toggle('audio', k === audio);
+      t.video.muted = k !== audio;
+      if (k === audio && !t.frame) t.video.play().catch(() => {});
+      if (t.frame && t.frame.contentWindow) {
+        try { t.frame.contentWindow.postMessage(JSON.stringify({ event:'command', func: k === audio ? 'unMute' : 'mute', args:[] }), '*'); } catch {}
+      }
+    });
+  }
+
+  function build() {
+    tiles.forEach(stop); tiles.length = 0;
+    const g = $('grid'); g.innerHTML = '';
+    while (picks.length < count) picks.push(CURATED.find(c => !picks.includes(c.url)).url);
+    g.style.gridTemplateColumns = `repeat(${cols()}, minmax(0,1fr))`;
+    const land = matchMedia('(orientation:landscape)').matches;
+    g.style.gridTemplateRows = land ? `repeat(${Math.ceil(count / cols())}, minmax(0,1fr))` : '';
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div'); el.className = 'tile';
+      el.innerHTML = `<video playsinline webkit-playsinline muted autoplay preload="auto"></video><div class="msg"></div>
+        <div class="lab"></div><button class="more" type="button" aria-label="Cambia canale">⋯</button>`;
+      const t = { el, video: el.querySelector('video'), msg: el.querySelector('.msg'), lab: el.querySelector('.lab') };
+      el.addEventListener('click', e => {
+        if (e.target.closest('.more')) { openSheet(i); return; }
+        audio = audio === i ? -1 : i; applyAudio();
+      });
+      g.appendChild(el); tiles.push(t);
+      setTimeout(() => play(t, i), i * 300);
+    }
+    if (audio >= count) audio = -1;
+    [...$('layout').children].forEach(b => b.classList.toggle('on', +b.dataset.n === count));
+  }
+
+  function openSheet(i) {
+    sheetFor = i;
+    $('sheetTitle').textContent = 'Riquadro ' + (i + 1);
+    $('sheetList').innerHTML = CATS.map(cat => `<h3>${esc(cat)}</h3>` + CURATED.filter(c => c.cat === cat).map(c =>
+      `<button class="ch${c.url === picks[i] ? ' cur' : ''}" type="button" data-u="${esc(c.url)}">${esc(c.name)}<small>${esc(c.src)}</small></button>`).join('')).join('');
+    $('sheet').classList.add('open');
+  }
+  $('sheetList').addEventListener('click', e => {
+    const b = e.target.closest('.ch'); if (!b) return;
+    picks[sheetFor] = b.dataset.u; store.set('picks', picks);
+    $('sheet').classList.remove('open'); play(tiles[sheetFor], sheetFor);
+  });
+  $('sheetClose').addEventListener('click', () => $('sheet').classList.remove('open'));
+  $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').classList.remove('open'); });
+  $('layout').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; count = +b.dataset.n; store.set('count', count); build(); });
+  $('mute').addEventListener('click', () => { audio = -1; applyAudio(); });
+  matchMedia('(orientation:landscape)').addEventListener('change', () => {
+    const g = $('grid'); g.style.gridTemplateColumns = `repeat(${cols()}, minmax(0,1fr))`;
+    g.style.gridTemplateRows = matchMedia('(orientation:landscape)').matches ? `repeat(${Math.ceil(count / cols())}, minmax(0,1fr))` : '';
+  });
+  // in orizzontale la barra si nasconde dopo qualche secondo; un tocco la richiama
+  let idleT;
+  const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3500); };
+  ['touchstart', 'click'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
+  // quando l'app torna in primo piano, le dirette ripartono
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tiles.forEach((t, i) => { if (!t.frame) t.video.play().catch(() => play(t, i)); }); });
+  let YT = {};
+  wake();
+  fetch('yt.json', { cache: 'no-store' }).then(r => r.json()).then(j => { YT = j.ids || {}; })
+    .catch(() => {}).finally(build);
+}
+</script>
+</body>
+</html>
