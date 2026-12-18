@@ -70,6 +70,15 @@
     .msg { font-size:9px; }
   }
   .tile.link .chip { display:none; }
+  .chip { pointer-events:auto; cursor:pointer; }
+  .chip::before { content:""; position:absolute; inset:-8px; }
+  .pip { position:absolute; right:40px; top:6px; z-index:3; display:none; place-items:center; width:28px; height:28px; padding:0; border:0;
+    border-radius:50%; background:rgba(0,0,0,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#fff; }
+  .pip svg { width:15px; height:15px; }
+  .tile.vid .pip { display:grid; }
+  .tile.vid .chip { max-width:calc(100% - 80px); }
+  @container (max-width: 190px) { .pip { right:32px; top:4px; width:24px; height:24px; } .pip svg { width:13px; height:13px; } .tile.vid .chip { max-width:calc(100% - 64px); } }
+  @container (max-width: 120px) { .tile.vid .pip { display:none; } }
   .linkcard { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
     background:linear-gradient(135deg,#0b2a6f,#0a1a3f 60%,#07080b); text-align:center; padding:10px; }
   .linkcard strong { font-size:clamp(14px,6cqi,22px); letter-spacing:.01em; }
@@ -109,7 +118,7 @@
   <button class="ico" id="mute" aria-label="Silenzia tutto"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5zm5.6 4 1.9 1.9L20.4 9l1.4 1.4-1.9 1.9 1.9 1.9-1.4 1.4-1.9-1.9-1.9 1.9-1.4-1.4 1.9-1.9-1.9-1.9L16.6 9z"/></svg></button>
 </header>
 <div id="grid"></div>
-<p id="note"><b>Tocca</b> un riquadro per ascoltarlo, <b>···</b> per cambiare canale. I canali YouTube (Sky News, France 24 e altri) partono con un tocco e hanno il loro comando audio. Ruota l'iPhone per la griglia a tutto schermo. I canali Mediaset sono visibili solo dall'Italia.</p>
+<p id="note"><b>Tocca</b> un riquadro o il suo nome per ascoltarlo: il canale si ingrandisce in testa alla griglia, un secondo tocco lo rimette al suo posto. <b>···</b> cambia canale, il pulsante con il riquadro piccolo apre il Picture in Picture, che resta in onda anche con l'app ridotta. I canali YouTube (Sky News, France 24 e altri) partono con un tocco e hanno il loro comando audio. Ruota l'iPhone per la griglia a tutto schermo. I canali Mediaset sono visibili solo dall'Italia.</p>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Scegli il canale"><div class="box">
   <div class="grab"></div>
   <div class="top"><h2 id="sheetTitle">Scegli il canale</h2><button class="close" id="sheetClose" type="button">Fine</button></div>
@@ -123,8 +132,8 @@ const MS = c => `https://live02-seg.msf.cdn.mediaset.net/live/ch-${c}/${c}-clr.i
 const WBD = c => `https://streaming.aurora.enhanced.live/live/mpc/enl0eG1mLmVncmVzcy5mZDJ2eHI=/out/v1/IT_SIMULCAST/${c}/CMAF/index.m3u8`;
 const RAI = c => `https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=${c}&output=7`;
 const CURATED = [
-  ['Rai News 24', 'News italiane', 'Rai', RAI(1)],
   ['TGCom24', 'News italiane', 'Mediaset', MS('kf')],
+  ['Rai News 24', 'News italiane', 'Rai', RAI(1)],
   ['Euronews in italiano', 'News italiane', 'Euronews tramite Wurl', 'https://acb6ca89.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmxheHhUVi1ldV9FdXJvbmV3c0l0YWxpYW5vX0hMUw/playlist.m3u8'],
   ['Class CNBC', 'News italiane', 'Class Editori su Dailymotion', 'https://www.dailymotion.com/cdn/live/video/x91c8ww.m3u8?sec=D9OwEfHs-e7O6pQ-qlnROg'],
   ['Sky TG24 ↗', 'News italiane', 'apre la diretta sul sito ufficiale', 'link:https://tg24.sky.it/diretta'],
@@ -187,7 +196,7 @@ const CURATED = [
   ['Giallo', 'Altri canali italiani', 'Warner Bros. Discovery', WBD('GIALLO')],
   ['HGTV', 'Altri canali italiani', 'Warner Bros. Discovery', WBD('HGTV')]
 ].map(([name, cat, src, url], ord) => ({ name, cat, src, url, ord }));
-  const PREFERRED = ['Rai News 24','TGCom24','Sky News','Al Jazeera English','France 24 English','DW English',
+  const PREFERRED = ['TGCom24','Rai News 24','Sky News','Al Jazeera English','France 24 English','DW English',
                      'Euronews in italiano','Bloomberg TV Europe','CNBC'];
   const CATS = ['News italiane', 'News internazionali · Europa', 'News internazionali · Americhe', 'News internazionali · Asia, Africa, Medio Oriente', 'Sport in chiaro', 'Altri canali italiani'];
   const $ = id => document.getElementById(id);
@@ -201,34 +210,66 @@ const CURATED = [
 
   let count = store.get('count', 4);
   let picks = store.get('picks', PREFERRED.map(n => byName(n).url));
+  // una sola volta: TGCom24 passa nel primo riquadro anche per chi aveva già una griglia salvata
+  if (!store.get('tgfirst', false)) {
+    const tg = byName('TGCom24').url;
+    picks = [tg, ...picks.filter(u => u !== tg)];
+    store.set('picks', picks); store.set('tgfirst', true);
+  }
   let audio = -1, sheetFor = -1;
   const tiles = [];
 
   // Sceglie il numero di colonne che rende più grandi i video (16:9) nello spazio libero,
   // sia in verticale sia in orizzontale; a parità, la griglia con meno caselle vuote.
-  function cols() {
-    const g = $('grid'), cs = getComputedStyle(g);
-    const W = g.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    const H = g.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  // Sceglie il numero di colonne che rende più grandi i video (16:9) in uno spazio W × H;
+  // a parità, la griglia con meno caselle vuote.
+  function cols(n, W, H) {
     let best = 1, bestW = -1, bestEmpty = 0;
-    for (let c = 1; c <= count; c++) {
-      const r = Math.ceil(count / c);
+    for (let c = 1; c <= n; c++) {
+      const r = Math.ceil(n / c);
       const w = Math.min((W - 4 * (c - 1)) / c, (H - 4 * (r - 1)) / r * 16 / 9);
-      const empty = c * r - count;
+      const empty = c * r - n;
       if (w > bestW + 1 || (Math.abs(w - bestW) <= 1 && empty < bestEmpty)) { best = c; bestW = w; bestEmpty = empty; }
     }
     return best;
   }
 
+  // Il canale selezionato (quello che si ascolta) viene ingrandito e messo in testa:
+  // in verticale occupa la parte alta dello schermo, in orizzontale la parte sinistra.
   function layout() {
-    const g = $('grid');
+    const g = $('grid'), cs = getComputedStyle(g);
     document.documentElement.style.setProperty('--hh', $$header().offsetHeight + 'px');
-    const c = cols();
-    g.style.gridTemplateColumns = `repeat(${c}, minmax(0,1fr))`;
-    g.style.gridTemplateRows = `repeat(${Math.ceil(count / c)}, minmax(0,1fr))`;
+    const W = g.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const H = g.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const els = [...g.children];
+    const feat = count > 1 && audio >= 0 && audio < count ? audio : -1;
+    els.forEach(el => { el.style.gridColumn = ''; el.style.gridRow = ''; el.style.order = ''; el.classList.remove('feat'); });
+    let rest = els, c, r;
+    if (feat < 0) {
+      c = cols(count, W, H); r = Math.ceil(count / c);
+      g.style.gridTemplateColumns = `repeat(${c}, minmax(0,1fr))`;
+      g.style.gridTemplateRows = `repeat(${r}, minmax(0,1fr))`;
+    } else {
+      const big = els[feat]; rest = els.filter((_, k) => k !== feat);
+      big.classList.add('feat'); big.style.order = '-1';
+      const n = count - 1;
+      if (W >= H) {
+        const Wf = Math.round(Math.min(H * 16 / 9, W * 0.62));
+        c = cols(n, W - Wf - 4, H); r = Math.ceil(n / c);
+        g.style.gridTemplateColumns = `${Wf}px repeat(${c}, minmax(0,1fr))`;
+        g.style.gridTemplateRows = `repeat(${r}, minmax(0,1fr))`;
+        big.style.gridColumn = '1'; big.style.gridRow = '1 / -1';
+      } else {
+        const Hf = Math.round(Math.min(W * 9 / 16, H * 0.5));
+        c = cols(n, W, H - Hf - 4); r = Math.ceil(n / c);
+        g.style.gridTemplateColumns = `repeat(${c}, minmax(0,1fr))`;
+        g.style.gridTemplateRows = `${Hf}px repeat(${r}, minmax(0,1fr))`;
+        big.style.gridColumn = '1 / -1'; big.style.gridRow = '1';
+      }
+    }
     // se l'ultima riga resta incompleta, l'ultimo riquadro si allarga a occupare lo spazio libero
-    const empty = c * Math.ceil(count / c) - count;
-    [...g.children].forEach((el, k) => { el.style.gridColumn = (k === count - 1 && empty) ? `span ${empty + 1}` : ''; });
+    const empty = c * r - rest.length;
+    if (empty && rest.length) rest[rest.length - 1].style.gridColumn = `span ${empty + 1}`;
   }
   const $$header = () => document.querySelector('header');
 
@@ -236,7 +277,7 @@ const CURATED = [
     if (t.hls) { t.hls.destroy(); t.hls = null; }
     clearTimeout(t.retry);
     if (t.frame) { t.frame.remove(); t.frame = null; }
-    t.el.classList.remove('link');
+    t.el.classList.remove('link', 'vid');
     t.video.pause(); t.video.removeAttribute('src'); t.video.load();
   }
 
@@ -276,7 +317,7 @@ const CURATED = [
       t.el.insertBefore(f, t.msg); t.frame = f;
       return;
     }
-    const v = t.video; v.style.display = '';
+    const v = t.video; v.style.display = ''; t.el.classList.add('vid');
     v.muted = i !== audio;
     v.onplaying = () => { t.msg.textContent = ''; t.fails = 0; };
     const fail = () => {
@@ -295,6 +336,7 @@ const CURATED = [
   }
 
   function applyAudio() {
+    layout();
     tiles.forEach((t, k) => {
       t.el.classList.toggle('audio', k === audio);
       t.video.muted = k !== audio;
@@ -312,10 +354,11 @@ const CURATED = [
     for (let i = 0; i < count; i++) {
       const el = document.createElement('div'); el.className = 'tile';
       el.innerHTML = `<video playsinline webkit-playsinline muted autoplay preload="auto"></video><div class="msg"></div>
-        <div class="chip"><i></i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5zm4.5 3.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2l1.4-1.4z"/></svg><b></b></div><button class="more" type="button" aria-label="Cambia canale"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`;
+        <div class="chip"><i></i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5zm4.5 3.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2l1.4-1.4z"/></svg><b></b></div><button class="pip" type="button" aria-label="Picture in Picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="more" type="button" aria-label="Cambia canale"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`;
       const t = { el, video: el.querySelector('video'), msg: el.querySelector('.msg'), lab: el.querySelector('.chip b') };
       el.addEventListener('click', e => {
         if (e.target.closest('.more')) { openSheet(i); return; }
+        if (e.target.closest('.pip')) { pip(t, i); return; }
         audio = audio === i ? -1 : i; applyAudio();
       });
       g.appendChild(el); tiles.push(t);
@@ -324,6 +367,21 @@ const CURATED = [
     layout();
     if (audio >= count) audio = -1;
     [...$('layout').children].forEach(b => b.classList.toggle('on', +b.dataset.n === count));
+  }
+
+  // Picture in Picture: il canale resta in onda in una finestrella anche con l'app ridotta
+  function pip(t, i) {
+    const v = t.video;
+    const inPip = document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture';
+    if (inPip) {
+      if (document.exitPictureInPicture && document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+      else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode('inline');
+      return;
+    }
+    v.muted = false;   // nella finestrella il canale si sente
+    const viaWebkit = () => { if (v.webkitSupportsPresentationMode && v.webkitSupportsPresentationMode('picture-in-picture')) v.webkitSetPresentationMode('picture-in-picture'); };
+    if (v.requestPictureInPicture) v.requestPictureInPicture().catch(viaWebkit); else viaWebkit();
+    audio = i; applyAudio();
   }
 
   function openSheet(i) {
