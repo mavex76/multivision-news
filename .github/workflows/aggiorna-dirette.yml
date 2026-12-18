@@ -2,9 +2,9 @@ name: Aggiorna dirette YouTube
 
 # Ogni 4 ore cerca la diretta in corso dei canali YouTube usati da Multivision News
 # e aggiorna il file yt.json. Si può avviare anche a mano dalla scheda Actions.
+# I server di GitHub non riescono a leggere le pagine di YouTube: l'aggiornamento automatico
+# gira sul Mac (aggiorna.sh, ogni 4 ore). Questo flusso resta solo come avvio manuale di riserva.
 on:
-  schedule:
-    - cron: "17 */4 * * *"
   workflow_dispatch:
 
 permissions:
