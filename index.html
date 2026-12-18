@@ -26,10 +26,12 @@
   .brand { flex:1; display:flex; align-items:center; gap:8px; }
   .brand .dot { width:8px; height:8px; border-radius:50%; background:var(--live); box-shadow:0 0 0 3px rgba(255,59,48,.18); }
   .brand h1 { margin:0; font-size:17px; font-weight:700; letter-spacing:-.01em; }
+  .brand h1 { white-space:nowrap; }
+  @media (max-width:440px) and (orientation:portrait) { .brand h1 span { display:none; } .brand h1 { font-size:16px; } }
   .brand h1 span { color:var(--muted); font-weight:500; }
   .seg { display:flex; gap:2px; background:#1a1d24; border-radius:10px; padding:2px; }
   .seg button { border:0; background:none; color:var(--muted); font:600 13px/1 -apple-system, system-ui, sans-serif;
-    width:34px; height:30px; border-radius:8px; }
+    width:30px; height:30px; border-radius:8px; }
   .seg button.on { background:#2c313c; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.4); }
   .ico { display:grid; place-items:center; border:0; background:#1a1d24; color:var(--ink); border-radius:10px; width:34px; height:34px; padding:0; }
   .ico svg { width:18px; height:18px; }
@@ -62,6 +64,11 @@
     .more svg { width:14px; height:14px; }
     .msg { font-size:10px; padding:26px 6px 6px; }
   }
+  @container (max-width: 120px) {
+    .chip { font-size:9px; padding:2px 5px; }
+    .more { width:22px; height:22px; }
+    .msg { font-size:9px; }
+  }
   #note { color:var(--muted); font-size:12px; line-height:1.5; padding:12px 16px 24px; margin:0; }
   #note b { color:var(--ink); font-weight:600; }
   @media (orientation:landscape) {
@@ -90,7 +97,7 @@
 <header>
   <div class="brand"><span class="dot"></span><h1>Multivision <span>News</span></h1></div>
   <div class="seg" id="layout" role="group" aria-label="Numero di riquadri">
-    <button data-n="1">1</button><button data-n="4">4</button><button data-n="6">6</button><button data-n="9">9</button>
+    <button data-n="1">1</button><button data-n="4">4</button><button data-n="6">6</button><button data-n="9">9</button><button data-n="12">12</button><button data-n="16">16</button>
   </div>
   <button class="ico" id="mute" aria-label="Silenzia tutto"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5zm5.6 4 1.9 1.9L20.4 9l1.4 1.4-1.9 1.9 1.9 1.9-1.4 1.4-1.9-1.9-1.9 1.9-1.4-1.4 1.9-1.9-1.9-1.9L16.6 9z"/></svg></button>
 </header>
@@ -113,23 +120,40 @@ const CURATED = [
   ['TGCom24', 'News italiane', 'Mediaset', MS('kf')],
   ['Euronews in italiano', 'News italiane', 'Euronews tramite Wurl', 'https://acb6ca89.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmxheHhUVi1ldV9FdXJvbmV3c0l0YWxpYW5vX0hMUw/playlist.m3u8'],
   ['Class CNBC', 'News italiane', 'Class Editori su Dailymotion', 'https://www.dailymotion.com/cdn/live/video/x91c8ww.m3u8?sec=D9OwEfHs-e7O6pQ-qlnROg'],
-  ['Al Jazeera English', 'News internazionali', 'Al Jazeera', 'https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8'],
-  ['France 24 English', 'News internazionali', 'France 24, canale ufficiale YouTube', 'yt:@France24_en'],
-  ['DW English', 'News internazionali', 'Deutsche Welle', 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8'],
-  ['Bloomberg TV Europe', 'News internazionali', 'Bloomberg', 'https://www.bloomberg.com/media-manifest/streams/eu.m3u8'],
-  ['CNBC', 'News internazionali', 'NBCUniversal tramite Amagi', 'https://amg01079-nbcuuk-amg01079c2-samsung-gb-1258.playouts.now.amagi.tv/playlist.m3u8'],
-  ['Sky News', 'News internazionali', 'Sky News, canale ufficiale YouTube', 'yt:@SkyNews'],
-  ['France 24 Français', 'News internazionali', 'France 24, canale ufficiale YouTube', 'yt:@France24'],
-  ['Euronews English', 'News internazionali', 'Euronews, canale ufficiale YouTube', 'yt:@euronews'],
-  ['ABC News Live', 'News internazionali', 'ABC News, canale ufficiale YouTube', 'yt:@ABCNews'],
-  ['NBC News NOW', 'News internazionali', 'NBC News, canale ufficiale YouTube', 'yt:@NBCNews'],
-  ['CBS News 24/7', 'News internazionali', 'CBS News, canale ufficiale YouTube', 'yt:@CBSNews'],
-  ['CNBC (Stati Uniti)', 'News internazionali', 'CNBC, canale ufficiale YouTube', 'yt:@cnbc'],
-  ['Bloomberg (Stati Uniti)', 'News internazionali', 'Bloomberg, canale ufficiale YouTube', 'yt:@markets'],
-  ['TRT World', 'News internazionali', 'TRT World, canale ufficiale YouTube', 'yt:@trtworld'],
-  ['NHK World Japan', 'News internazionali', 'NHK World, canale ufficiale YouTube', 'yt:@NHKWORLDJAPAN'],
-  ['WION', 'News internazionali', 'WION, canale ufficiale YouTube', 'yt:@WION'],
-  ['CBC News', 'News internazionali', 'CBC News, canale ufficiale YouTube', 'yt:@cbcnews'],
+  ['LaC News 24', 'News italiane', 'LaC Network', 'https://f5842579ff984c1c98d63b8d789673eb.msvdn.net/live/S27391994/HVvPMzy/playlist.m3u8'],
+  ['Giornale Radio TV', 'News italiane', 'Giornale Radio', 'https://5f204aff97bee.streamlock.net/GR_tv/livestream/playlist.m3u8'],
+  ['Camera dei Deputati', 'News italiane', 'Radio Radicale', 'https://video-ar.radioradicale.it/diretta/camera2/playlist.m3u8'],
+  ['Al Jazeera English', 'News internazionali · Asia, Africa, Medio Oriente', 'Al Jazeera', 'https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8'],
+  ['France 24 English', 'News internazionali · Europa', 'France 24, canale ufficiale YouTube', 'yt:@France24_en'],
+  ['DW English', 'News internazionali · Europa', 'Deutsche Welle', 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8'],
+  ['Bloomberg TV Europe', 'News internazionali · Europa', 'Bloomberg', 'https://www.bloomberg.com/media-manifest/streams/eu.m3u8'],
+  ['CNBC', 'News internazionali · Europa', 'NBCUniversal tramite Amagi', 'https://amg01079-nbcuuk-amg01079c2-samsung-gb-1258.playouts.now.amagi.tv/playlist.m3u8'],
+  ['Sky News', 'News internazionali · Europa', 'Sky News, canale ufficiale YouTube', 'yt:@SkyNews'],
+  ['France 24 Français', 'News internazionali · Europa', 'France 24, canale ufficiale YouTube', 'yt:@France24'],
+  ['Euronews English', 'News internazionali · Europa', 'Euronews, canale ufficiale YouTube', 'yt:@euronews'],
+  ['ABC News Live', 'News internazionali · Americhe', 'ABC News, canale ufficiale YouTube', 'yt:@ABCNews'],
+  ['NBC News NOW', 'News internazionali · Americhe', 'NBC News, canale ufficiale YouTube', 'yt:@NBCNews'],
+  ['CBS News 24/7', 'News internazionali · Americhe', 'CBS News, canale ufficiale YouTube', 'yt:@CBSNews'],
+  ['CNBC (Stati Uniti)', 'News internazionali · Americhe', 'CNBC, canale ufficiale YouTube', 'yt:@cnbc'],
+  ['Bloomberg (Stati Uniti)', 'News internazionali · Americhe', 'Bloomberg, canale ufficiale YouTube', 'yt:@markets'],
+  ['TRT World', 'News internazionali · Asia, Africa, Medio Oriente', 'TRT World, canale ufficiale YouTube', 'yt:@trtworld'],
+  ['NHK World Japan', 'News internazionali · Asia, Africa, Medio Oriente', 'NHK', 'https://media-tyo.hls.nhkworld.jp/hls/w/live/master.m3u8'],
+  ['WION', 'News internazionali · Asia, Africa, Medio Oriente', 'WION, canale ufficiale YouTube', 'yt:@WION'],
+  ['CBC News', 'News internazionali · Americhe', 'CBC News, canale ufficiale YouTube', 'yt:@cbcnews'],
+  ['Africanews English', 'News internazionali · Asia, Africa, Medio Oriente', 'Africanews (gruppo Euronews)', 'https://cdn-euronews.akamaized.net/live/eds/africanews-en/25049/index.m3u8'],
+  ['Arirang TV', 'News internazionali · Asia, Africa, Medio Oriente', 'Arirang (Corea del Sud)', 'https://amdlive-ch01-ctnd-com.akamaized.net/arirang_1ch/smil:arirang_1ch.smil/playlist.m3u8'],
+  ['i24NEWS English', 'News internazionali · Asia, Africa, Medio Oriente', 'i24NEWS (Israele)', 'https://hlspackager.akamaized.net/live/DB/i24_ENGLISH/HLS/i24_ENGLISH.m3u8'],
+  ['CGTN', 'News internazionali · Asia, Africa, Medio Oriente', 'CGTN, tv di Stato cinese, tramite Amagi', 'https://amg00405-rakutentv-cgtn-rakuten-i9tar.amagi.tv/master.m3u8'],
+  ['ABC News Australia', 'News internazionali · Asia, Africa, Medio Oriente', 'ABC Australia, canale ufficiale YouTube', 'yt:@abcnewsaustralia'],
+  ['NDTV 24x7', 'News internazionali · Asia, Africa, Medio Oriente', 'NDTV, canale ufficiale YouTube', 'yt:@NDTV'],
+  ['India Today', 'News internazionali · Asia, Africa, Medio Oriente', 'India Today, canale ufficiale YouTube', 'yt:@IndiaToday'],
+  ['Firstpost', 'News internazionali · Asia, Africa, Medio Oriente', 'Firstpost, canale ufficiale YouTube', 'yt:@Firstpost'],
+  ['CNN-News18', 'News internazionali · Asia, Africa, Medio Oriente', 'CNN-News18, canale ufficiale YouTube', 'yt:@CNNnews18'],
+  ['TVP World', 'News internazionali · Europa', 'TVP World, canale ufficiale YouTube', 'yt:@TVPWorld'],
+  ['GB News', 'News internazionali · Europa', 'GB News, canale ufficiale YouTube', 'yt:@GBNewsOnline'],
+  ['Scripps News', 'News internazionali · Americhe', 'Scripps News, canale ufficiale YouTube', 'yt:@ScrippsNews'],
+  ['LiveNOW from FOX', 'News internazionali · Americhe', 'LiveNOW from FOX, canale ufficiale YouTube', 'yt:@LiveNOWFOX'],
+  ['Yahoo Finance', 'News internazionali · Americhe', 'Yahoo Finance, canale ufficiale YouTube', 'yt:@YahooFinance'],
   ['FIFA+ Italia', 'Sport in chiaro', 'FIFA tramite Wurl', 'https://5d95f7d7.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWl0X0ZJRkFQbHVzSXRhbGlhbl9ITFM/playlist.m3u8'],
   ['Sportitalia Solocalcio', 'Sport in chiaro', 'Sportitalia', 'https://distribution.sportitalialive.it/sportitalia/sisolocalcio_abr/playlist.m3u8'],
   ['Lazio Style Channel', 'Sport in chiaro', 'S.S. Lazio tramite Sportitalia', 'https://distribution.sportitalialive.it/origin/laziostyle_abr/playlist.m3u8'],
@@ -157,7 +181,7 @@ const CURATED = [
 ].map(([name, cat, src, url], ord) => ({ name, cat, src, url, ord }));
   const PREFERRED = ['Rai News 24','TGCom24','Sky News','Al Jazeera English','France 24 English','DW English',
                      'Euronews in italiano','Bloomberg TV Europe','CNBC'];
-  const CATS = ['News italiane', 'News internazionali', 'Sport in chiaro', 'Altri canali italiani'];
+  const CATS = ['News italiane', 'News internazionali · Europa', 'News internazionali · Americhe', 'News internazionali · Asia, Africa, Medio Oriente', 'Sport in chiaro', 'Altri canali italiani'];
   const $ = id => document.getElementById(id);
   const store = {
     get(k, d) { try { const v = localStorage.getItem('mvi1_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -177,7 +201,9 @@ const CURATED = [
     if (count === 1) return 1;
     if (count === 4) return 2;
     if (count === 6) return land ? 3 : 2;
-    return 3;
+    if (count === 9) return 3;
+    if (count === 12) return land ? 4 : 3;
+    return 4;
   }
 
   function stop(t) {
