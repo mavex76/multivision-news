@@ -35,8 +35,8 @@
   .seg button.on { background:#2c313c; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.4); }
   .ico { display:grid; place-items:center; border:0; background:#1a1d24; color:var(--ink); border-radius:10px; width:34px; height:34px; padding:0; }
   .ico svg { width:18px; height:18px; }
-  #grid { display:grid; gap:4px; padding:4px; }
-  .tile { position:relative; background:#000; aspect-ratio:16/9; overflow:hidden; border-radius:10px; isolation:isolate; container-type:inline-size; }
+  #grid { display:grid; gap:4px; padding:4px; box-sizing:border-box; height:calc(100vh - var(--hh, 56px)); height:calc(100dvh - var(--hh, 56px) - env(safe-area-inset-bottom)); }
+  .tile { position:relative; background:#000; min-height:0; overflow:hidden; border-radius:10px; isolation:isolate; container-type:inline-size; }
   .tile video, .tile iframe { position:absolute; inset:0; width:100%; height:100%; border:0; object-fit:contain; background:#000; }
   .tile iframe { pointer-events:auto; }
   .tile::after { content:""; position:absolute; inset:0; border-radius:10px; box-shadow:inset 0 0 0 1px var(--line); pointer-events:none; z-index:2; }
@@ -83,7 +83,6 @@
     header { position:fixed; left:0; right:0; top:0; transition:transform .25s ease; padding-top:8px; }
     body.idle header { transform:translateY(-110%); }
     #grid { height:100vh; height:100dvh; }
-    .tile { aspect-ratio:auto; }
     #note { display:none; }
   }
   #sheet { position:fixed; inset:0; z-index:40; display:none; background:rgba(0,0,0,.5); }
@@ -205,15 +204,33 @@ const CURATED = [
   let audio = -1, sheetFor = -1;
   const tiles = [];
 
+  // Sceglie il numero di colonne che rende più grandi i video (16:9) nello spazio libero,
+  // sia in verticale sia in orizzontale; a parità, la griglia con meno caselle vuote.
   function cols() {
-    const land = matchMedia('(orientation:landscape)').matches;
-    if (count === 1) return 1;
-    if (count === 4) return 2;
-    if (count === 6) return land ? 3 : 2;
-    if (count === 9) return 3;
-    if (count === 12) return land ? 4 : 3;
-    return 4;
+    const g = $('grid'), cs = getComputedStyle(g);
+    const W = g.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const H = g.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    let best = 1, bestW = -1, bestEmpty = 0;
+    for (let c = 1; c <= count; c++) {
+      const r = Math.ceil(count / c);
+      const w = Math.min((W - 4 * (c - 1)) / c, (H - 4 * (r - 1)) / r * 16 / 9);
+      const empty = c * r - count;
+      if (w > bestW + 1 || (Math.abs(w - bestW) <= 1 && empty < bestEmpty)) { best = c; bestW = w; bestEmpty = empty; }
+    }
+    return best;
   }
+
+  function layout() {
+    const g = $('grid');
+    document.documentElement.style.setProperty('--hh', $$header().offsetHeight + 'px');
+    const c = cols();
+    g.style.gridTemplateColumns = `repeat(${c}, minmax(0,1fr))`;
+    g.style.gridTemplateRows = `repeat(${Math.ceil(count / c)}, minmax(0,1fr))`;
+    // se l'ultima riga resta incompleta, l'ultimo riquadro si allarga a occupare lo spazio libero
+    const empty = c * Math.ceil(count / c) - count;
+    [...g.children].forEach((el, k) => { el.style.gridColumn = (k === count - 1 && empty) ? `span ${empty + 1}` : ''; });
+  }
+  const $$header = () => document.querySelector('header');
 
   function stop(t) {
     if (t.hls) { t.hls.destroy(); t.hls = null; }
@@ -292,9 +309,6 @@ const CURATED = [
     tiles.forEach(stop); tiles.length = 0;
     const g = $('grid'); g.innerHTML = '';
     while (picks.length < count) picks.push(CURATED.find(c => !picks.includes(c.url)).url);
-    g.style.gridTemplateColumns = `repeat(${cols()}, minmax(0,1fr))`;
-    const land = matchMedia('(orientation:landscape)').matches;
-    g.style.gridTemplateRows = land ? `repeat(${Math.ceil(count / cols())}, minmax(0,1fr))` : '';
     for (let i = 0; i < count; i++) {
       const el = document.createElement('div'); el.className = 'tile';
       el.innerHTML = `<video playsinline webkit-playsinline muted autoplay preload="auto"></video><div class="msg"></div>
@@ -307,6 +321,7 @@ const CURATED = [
       g.appendChild(el); tiles.push(t);
       setTimeout(() => play(t, i), i * 300);
     }
+    layout();
     if (audio >= count) audio = -1;
     [...$('layout').children].forEach(b => b.classList.toggle('on', +b.dataset.n === count));
   }
@@ -327,10 +342,8 @@ const CURATED = [
   $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').classList.remove('open'); });
   $('layout').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; count = +b.dataset.n; store.set('count', count); build(); });
   $('mute').addEventListener('click', () => { audio = -1; applyAudio(); });
-  matchMedia('(orientation:landscape)').addEventListener('change', () => {
-    const g = $('grid'); g.style.gridTemplateColumns = `repeat(${cols()}, minmax(0,1fr))`;
-    g.style.gridTemplateRows = matchMedia('(orientation:landscape)').matches ? `repeat(${Math.ceil(count / cols())}, minmax(0,1fr))` : '';
-  });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layout, 120); });
+  matchMedia('(orientation:landscape)').addEventListener('change', () => setTimeout(layout, 200));
   // in orizzontale la barra si nasconde dopo qualche secondo; un tocco la richiama
   let idleT;
   const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3500); };
