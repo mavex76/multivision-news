@@ -69,6 +69,14 @@
     .more { width:22px; height:22px; }
     .msg { font-size:9px; }
   }
+  .tile.link .chip { display:none; }
+  .linkcard { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    background:linear-gradient(135deg,#0b2a6f,#0a1a3f 60%,#07080b); text-align:center; padding:10px; }
+  .linkcard strong { font-size:clamp(14px,6cqi,22px); letter-spacing:.01em; }
+  .linkcard a { display:inline-block; padding:8px 14px; border-radius:999px; background:#fff; color:#0a1a3f; font-weight:700;
+    font-size:clamp(11px,4cqi,14px); text-decoration:none; }
+  .linkcard small { color:#b9c3d8; font-size:clamp(9px,3.2cqi,12px); }
+  @container (max-width: 190px) { .linkcard small { display:none; } .linkcard a { padding:6px 10px; } }
   #note { color:var(--muted); font-size:12px; line-height:1.5; padding:12px 16px 24px; margin:0; }
   #note b { color:var(--ink); font-weight:600; }
   @media (orientation:landscape) {
@@ -120,6 +128,7 @@ const CURATED = [
   ['TGCom24', 'News italiane', 'Mediaset', MS('kf')],
   ['Euronews in italiano', 'News italiane', 'Euronews tramite Wurl', 'https://acb6ca89.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmxheHhUVi1ldV9FdXJvbmV3c0l0YWxpYW5vX0hMUw/playlist.m3u8'],
   ['Class CNBC', 'News italiane', 'Class Editori su Dailymotion', 'https://www.dailymotion.com/cdn/live/video/x91c8ww.m3u8?sec=D9OwEfHs-e7O6pQ-qlnROg'],
+  ['Sky TG24 ↗', 'News italiane', 'apre la diretta sul sito ufficiale', 'link:https://tg24.sky.it/diretta'],
   ['LaC News 24', 'News italiane', 'LaC Network', 'https://f5842579ff984c1c98d63b8d789673eb.msvdn.net/live/S27391994/HVvPMzy/playlist.m3u8'],
   ['Giornale Radio TV', 'News italiane', 'Giornale Radio', 'https://5f204aff97bee.streamlock.net/GR_tv/livestream/playlist.m3u8'],
   ['Camera dei Deputati', 'News italiane', 'Radio Radicale', 'https://video-ar.radioradicale.it/diretta/camera2/playlist.m3u8'],
@@ -210,6 +219,7 @@ const CURATED = [
     if (t.hls) { t.hls.destroy(); t.hls = null; }
     clearTimeout(t.retry);
     if (t.frame) { t.frame.remove(); t.frame = null; }
+    t.el.classList.remove('link');
     t.video.pause(); t.video.removeAttribute('src'); t.video.load();
   }
 
@@ -220,6 +230,17 @@ const CURATED = [
     t.msg.textContent = ch ? 'Sintonizzazione…' : 'Nessun canale';
     if (!ch) return;
     const url = ch.url;
+    if (url.startsWith('link:')) {
+      // canale che non si può incorporare: scorciatoia alla diretta ufficiale, da guardare in Picture in Picture
+      t.video.style.display = 'none'; t.msg.textContent = ''; t.el.classList.add('link');
+      const d = document.createElement('div'); d.className = 'linkcard';
+      d.innerHTML = `<strong>${esc(ch.name.replace(' ↗', ''))}</strong>
+        <a href="${esc(url.slice(5))}" target="_blank" rel="noopener">Apri la diretta</a>
+        <small>Poi attiva Picture in Picture e torna qui</small>`;
+      d.addEventListener('click', e => e.stopPropagation());
+      t.el.insertBefore(d, t.msg); t.frame = d;
+      return;
+    }
     if (url.startsWith('yt:')) {
       t.video.style.display = 'none';
       const f = document.createElement('iframe');
