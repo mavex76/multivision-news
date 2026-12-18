@@ -54,7 +54,7 @@
   .more { position:absolute; right:6px; top:6px; z-index:3; display:grid; place-items:center; width:28px; height:28px; padding:0; border:0;
     border-radius:50%; background:rgba(0,0,0,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#fff; }
   .more svg { width:16px; height:16px; }
-  .more::before { content:""; position:absolute; inset:-8px; }   /* area di tocco più ampia */
+  .more::before { content:""; position:absolute; inset:-8px -8px -8px -4px; }   /* area di tocco più ampia */
   .msg { padding-top:30px; }
   /* riquadri piccoli (griglia da 9 in verticale): etichette più compatte */
   @container (max-width: 190px) {
@@ -76,6 +76,13 @@
     border-radius:50%; background:rgba(0,0,0,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#fff; }
   .pip svg { width:15px; height:15px; }
   .tile.vid .pip { display:grid; }
+  .pip:active, .more:active { background:var(--accent); transform:scale(.92); }
+  .pip::before { content:""; position:absolute; inset:-6px -4px; }
+  #toast { position:fixed; left:12px; right:12px; bottom:calc(16px + env(safe-area-inset-bottom)); z-index:50; padding:12px 14px; border-radius:14px;
+    background:rgba(28,31,38,.96); color:var(--ink); font-size:14px; line-height:1.4; box-shadow:0 8px 30px rgba(0,0,0,.5);
+    opacity:0; transform:translateY(10px); transition:opacity .2s, transform .2s; pointer-events:none; }
+  #toast.on { opacity:1; transform:none; pointer-events:auto; }
+  #toast a { color:var(--accent); font-weight:600; }
   .tile.vid .chip { max-width:calc(100% - 80px); }
   @container (max-width: 190px) { .pip { right:32px; top:4px; width:24px; height:24px; } .pip svg { width:13px; height:13px; } .tile.vid .chip { max-width:calc(100% - 64px); } }
   @container (max-width: 120px) { .tile.vid .pip { display:none; } }
@@ -118,6 +125,7 @@
   <button class="ico" id="mute" aria-label="Silenzia tutto"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5zm5.6 4 1.9 1.9L20.4 9l1.4 1.4-1.9 1.9 1.9 1.9-1.4 1.4-1.9-1.9-1.9 1.9-1.4-1.4 1.9-1.9-1.9-1.9L16.6 9z"/></svg></button>
 </header>
 <div id="grid"></div>
+<div id="toast" role="status"></div>
 <p id="note"><b>Tocca</b> un riquadro o il suo nome per ascoltarlo: il canale si ingrandisce in testa alla griglia, un secondo tocco lo rimette al suo posto. <b>···</b> cambia canale, il pulsante con il riquadro piccolo apre il Picture in Picture, che resta in onda anche con l'app ridotta. I canali YouTube (Sky News, France 24 e altri) partono con un tocco e hanno il loro comando audio. Ruota l'iPhone per la griglia a tutto schermo. I canali Mediaset sono visibili solo dall'Italia.</p>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Scegli il canale"><div class="box">
   <div class="grab"></div>
@@ -369,19 +377,33 @@ const CURATED = [
     [...$('layout').children].forEach(b => b.classList.toggle('on', +b.dataset.n === count));
   }
 
-  // Picture in Picture: il canale resta in onda in una finestrella anche con l'app ridotta
+  // Picture in Picture: il canale resta in onda in una finestrella anche con l'app ridotta.
+  // Nelle app aggiunte alla schermata Home iOS non permette il Picture in Picture:
+  // in quel caso il canale si apre in Safari, in una pagina con il pulsante per avviarlo.
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  function toast(html, ms = 4000) {
+    const el = $('toast'); el.innerHTML = html; el.classList.add('on');
+    clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), ms);
+  }
   function pip(t, i) {
     const v = t.video;
-    const inPip = document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture';
-    if (inPip) {
-      if (document.exitPictureInPicture && document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
-      else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode('inline');
+    const ch = CURATED.find(c => c.url === picks[i]);
+    if (standalone) {
+      const url = new URL('player.html?u=' + encodeURIComponent(ch.url) + '&n=' + encodeURIComponent(ch.name), location.href).href;
+      toast(`Apro ${esc(ch.name)} in Safari, dove il Picture in Picture è disponibile. Se non si apre, <a href="${esc(url)}" target="_blank" rel="noopener">tocca qui</a>.`, 8000);
+      location.href = 'x-safari-' + url;
       return;
     }
-    v.muted = false;   // nella finestrella il canale si sente
-    const viaWebkit = () => { if (v.webkitSupportsPresentationMode && v.webkitSupportsPresentationMode('picture-in-picture')) v.webkitSetPresentationMode('picture-in-picture'); };
-    if (v.requestPictureInPicture) v.requestPictureInPicture().catch(viaWebkit); else viaWebkit();
+    v.muted = false;
     audio = i; applyAudio();
+    // su iPhone la chiamata deve partire subito, dentro il tocco
+    if (v.webkitSupportsPresentationMode && v.webkitSupportsPresentationMode('picture-in-picture')) {
+      v.webkitSetPresentationMode(v.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
+    } else if (document.pictureInPictureElement === v) {
+      document.exitPictureInPicture().catch(() => {});
+    } else if (v.requestPictureInPicture) {
+      v.requestPictureInPicture().catch(() => toast('Il Picture in Picture non si è avviato su questo canale.'));
+    } else toast('Questo browser non supporta il Picture in Picture.');
   }
 
   function openSheet(i) {
